@@ -10,6 +10,12 @@ final class ReconnectPolicyTests: XCTestCase {
         let c = ReconnectPolicy.candidates(saved: ["dell": (lastID: 2, soft: true)], onlineKeys: ["lg"], onlineIDs: [3])
         XCTAssertTrue(c.isEmpty)
     }
+    func testBuiltinIsNotReconnectedWithLidClosed() {
+        let saved: [String: (lastID: UInt32?, soft: Bool)] = ["1552:1:2": (lastID: 1, soft: false), "dell": (lastID: 3, soft: false)]
+        let c = ReconnectPolicy.candidates(saved: saved, onlineKeys: ["lg"], onlineIDs: [2], lidClosed: true)
+        XCTAssertEqual(c, [.init(key: "dell", displayID: 3)])
+        XCTAssertEqual(ReconnectPolicy.candidates(saved: saved, onlineKeys: ["lg"], onlineIDs: [2]).count, 2)
+    }
     func testOnlineDisplayIsSkipped() {
         let c = ReconnectPolicy.candidates(saved: ["dell": (lastID: 2, soft: false)], onlineKeys: ["dell", "lg"], onlineIDs: [2, 3])
         XCTAssertTrue(c.isEmpty)

@@ -9,6 +9,14 @@ enum SystemService {
         (NSClassFromString("CBBlueLightClient") as? NSObject.Type)?.init()
     }()
 
+    static var lidClosed: Bool {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return false }
+        defer { IOObjectRelease(root) }
+        return IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? Bool ?? false
+    }
+
     static var nightShiftAvailable: Bool { blueLight != nil }
 
     static func setNightShift(enabled: Bool) -> Bool {

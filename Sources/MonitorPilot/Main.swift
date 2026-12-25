@@ -195,6 +195,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ConfigStore.load().hotkeysEnabled {
             HotkeyService.registerDefaults()
         }
+        if ConfigStore.load().mediaKeysEnabled {
+            MediaKeyService.start()
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            DDCService.invalidateCache()
+        }
         DistributedNotificationCenter.default().addObserver(
             forName: CLI.offNotification("pip"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PIPController.shared.closeAll() }

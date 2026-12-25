@@ -9,6 +9,7 @@ final class DisplayStore: ObservableObject {
         guard screenObserver == nil else { return }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            DDCService.invalidateCache()
             guard let self else { return }
             screenTask?.cancel()
             screenTask = Task { @MainActor [weak self] in
@@ -53,8 +54,8 @@ final class DisplayStore: ObservableObject {
             try? await Task.sleep(for: .seconds(5))
             self?.guardArmed = true
         }
-        HotkeyService.setBrightnessHook = { [weak self] id, value in
-            self?.setBrightness(id, value)
+        HotkeyService.stepBrightnessHook = { [weak self] id, delta in
+            self?.stepBrightness(id, by: delta) ?? 0
         }
     }
 
@@ -141,7 +142,8 @@ final class DisplayStore: ObservableObject {
         let cands = ReconnectPolicy.candidates(
             saved: saved,
             onlineKeys: Set(online.map(ConfigStore.stableKey)),
-            onlineIDs: Set(online.map(\.id)))
+            onlineIDs: Set(online.map(\.id)),
+            lidClosed: SystemService.lidClosed)
         for c in cands where SystemService.setConnected(c.displayID, true) {
             NSLog("[reconnect] religado %@ (id %u)", c.key, c.displayID)
         }
@@ -201,6 +203,19 @@ final class DisplayStore: ObservableObject {
             guard !Task.isCancelled else { return }
             work()
         }
+    }
+
+    func stepBrightness(_ id: CGDirectDisplayID, by delta: Float) -> Float {
+        let display = displays.first { $0.id == id }
+        let dc = display.map { displayConfig($0) } ?? DisplayConfig()
+        let current = brightness[id] ?? BrightnessService.combined(id, switchpoint: dc.combinedSwitchpoint)
+        let value = BrightnessKeyPolicy.next(current, delta: delta, max: display.map { combinedMax($0) } ?? 1)
+        brightness[id] = value
+        BrightnessService.setCombined(id, value, switchpoint: dc.combinedSwitchpoint,
+                                      minHardware: dc.minHardwareBrightness)
+        color[id] = ColorService.applied[id] ?? color[id]
+        debounced(id) { self.persist() }
+        return value
     }
 
     func setBrightness(_ id: CGDirectDisplayID, _ value: Float) {

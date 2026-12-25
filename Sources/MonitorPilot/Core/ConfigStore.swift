@@ -71,6 +71,7 @@ struct AppConfig: Codable {
     var virtualScreens: [VirtualScreenConfig] = []
     var restoreOnLaunch: Bool = true
     var hotkeysEnabled: Bool = true
+    var mediaKeysEnabled: Bool = true
     var ddcTuning: DDCService.Tuning = .init()
 
     init() {}
@@ -80,6 +81,7 @@ struct AppConfig: Codable {
         virtualScreens = try c.decodeIfPresent([VirtualScreenConfig].self, forKey: .virtualScreens) ?? []
         restoreOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .restoreOnLaunch) ?? true
         hotkeysEnabled = try c.decodeIfPresent(Bool.self, forKey: .hotkeysEnabled) ?? true
+        mediaKeysEnabled = try c.decodeIfPresent(Bool.self, forKey: .mediaKeysEnabled) ?? true
         ddcTuning = try c.decodeIfPresent(DDCService.Tuning.self, forKey: .ddcTuning) ?? .init()
     }
 }

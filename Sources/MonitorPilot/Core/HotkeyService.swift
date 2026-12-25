@@ -15,7 +15,9 @@ enum HotkeyService {
     private static var refs: [EventHotKeyRef?] = []
     private static var handlerInstalled = false
 
-    static func registerDefaults(step: Float = 0.0625) {
+    nonisolated static let defaultStep: Float = 0.0625
+
+    static func registerDefaults(step: Float = defaultStep) {
         register(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(optionKey | cmdKey)) {
             adjustBrightness(+step, target: .main)
         }
@@ -32,7 +34,7 @@ enum HotkeyService {
 
     private enum Target { case main, withMouse }
 
-    static var setBrightnessHook: ((CGDirectDisplayID, Float) -> Void)?
+    static var stepBrightnessHook: ((CGDirectDisplayID, Float) -> Float)?
 
     private static func adjustBrightness(_ delta: Float, target: Target) {
         let display: DisplayInfo? = switch target {
@@ -42,11 +44,15 @@ enum HotkeyService {
             displayWithMouse()
         }
         guard let display else { return }
-        let current = BrightnessService.brightness(display.id)
-        let next = min(max(current + delta, 0), 1)
-        if let hook = setBrightnessHook {
-            hook(display.id, next)
+        step(display, by: delta)
+    }
+
+    static func step(_ display: DisplayInfo, by delta: Float) {
+        let next: Float
+        if let hook = stepBrightnessHook {
+            next = hook(display.id, delta)
         } else {
+            next = BrightnessKeyPolicy.next(BrightnessService.brightness(display.id), delta: delta)
             BrightnessService.setBrightness(display.id, next)
         }
         OSD.show(icon: "sun.max.fill", value: next, title: display.name)

@@ -104,7 +104,18 @@ enum DDCService {
         return out
     }
 
+    static func invalidateCache() {
+        cachedServices.removeAll()
+        cachedMax.removeAll()
+    }
+
     static func write(_ id: CGDirectDisplayID, vcp: VCP, value: UInt16) -> Bool {
+        if send(id, vcp: vcp, value: value) { return true }
+        guard cachedServices.removeValue(forKey: id) != nil else { return false }
+        return send(id, vcp: vcp, value: value)
+    }
+
+    private static func send(_ id: CGDirectDisplayID, vcp: VCP, value: UInt16) -> Bool {
         guard let av = avService(for: id),
               let writeI2C = PrivateAPI.ioavWriteI2C else { return false }
         var packet: [UInt8] = [

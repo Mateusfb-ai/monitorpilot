@@ -32,6 +32,7 @@
 | Presets (monitor picture modes) | `MonitorPanel.framework` | ✅ |
 | PIP of another screen, stream a screen to a virtual display | ScreenCaptureKit | ✅ |
 | Colour profile per display, ambient-light auto brightness | ColorSync / `DisplayServices` | ✅ |
+| **Keyboard brightness keys** | with only an external display active (lid closed), the ☀︎ keys drive that monitor; otherwise macOS keeps them. Needs **Accessibility** | ✅ |
 | Hotkeys | ⌥⌘↑/↓ main display · ⌥⌘←/→ display under the mouse | ✅ |
 | Graceful shutdown | SIGTERM undoes mirroring / virtual displays before exit | ✅ |
 
@@ -52,7 +53,7 @@ Config lives in a plain JSON file (`~/.config/monitorpilot/config.json`) so it i
 4. A monitor icon appears in the menu bar; click it for the per-display popover (brightness, resolution, monitor options).
 5. Optional: add the CLI to your shell — `alias monitorpilot=/Applications/MonitorPilot.app/Contents/MacOS/MonitorPilot`.
 
-PIP and screen streaming ask for **Screen Recording** the first time you click them; nothing is requested at launch.
+PIP and screen streaming ask for **Screen Recording** the first time you click them; **Accessibility** is requested at launch for the brightness keys (set `mediaKeysEnabled` to `false` in the config to turn them off).
 
 ### Option B — build from source
 
