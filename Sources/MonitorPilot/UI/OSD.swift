@@ -1,15 +1,17 @@
 import SwiftUI
 import AppKit
 
+/// iOS-style slider on the right edge, showing the level actually sent to the monitor.
 @MainActor
 enum OSD {
+    private static let size = NSSize(width: 44, height: 150)
+    private static let margin: CGFloat = 12
     private static var panel: NSPanel?
     private static var hideTask: Task<Void, Never>?
 
-    static func show(icon: String, value: Float, title: String) {
-        let content = OSDView(icon: icon, value: value, title: title)
-        let hosting = NSHostingView(rootView: content)
-        hosting.frame = NSRect(x: 0, y: 0, width: 200, height: 200)
+    static func show(icon: String, value: Float, on display: CGDirectDisplayID) {
+        let hosting = NSHostingView(rootView: OSDView(icon: icon, value: value))
+        hosting.frame = NSRect(origin: .zero, size: size)
 
         let panel = self.panel ?? {
             let p = NSPanel(
@@ -20,6 +22,7 @@ enum OSD {
             p.level = .screenSaver
             p.isOpaque = false
             p.backgroundColor = .clear
+            p.hasShadow = false
             p.ignoresMouseEvents = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             self.panel = p
@@ -27,9 +30,10 @@ enum OSD {
         }()
 
         panel.contentView = hosting
-        if let screen = NSScreen.main {
-            let f = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: f.midX - 100, y: f.minY + f.height * 0.12))
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        let screen = NSScreen.screens.first { ($0.deviceDescription[key] as? NSNumber)?.uint32Value == display }
+        if let f = (screen ?? NSScreen.main)?.frame {
+            panel.setFrameOrigin(NSPoint(x: f.maxX - size.width - margin, y: f.midY - size.height / 2))
         }
         panel.orderFrontRegardless()
 
@@ -45,38 +49,19 @@ enum OSD {
 private struct OSDView: View {
     let icon: String
     let value: Float
-    let title: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 56, weight: .regular))
-                .foregroundStyle(.primary.opacity(0.85))
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(.primary.opacity(0.85))
-                        .frame(width: geo.size.width * CGFloat(min(max(value, 0), 1)))
-                }
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                Color(white: 0.2)
+                Color.white.frame(height: geo.size.height * CGFloat(min(max(value, 0), 1)))
+                Image(systemName: icon)
+                    .font(.system(size: 18))
+                    .foregroundStyle(.gray)
+                    .padding(.bottom, 14)
             }
-            .frame(width: 120, height: 7)
         }
-        .padding(24)
-        .frame(width: 200, height: 200)
-        .modifier(OSDBackground())
-    }
-}
-
-private struct OSDBackground: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        } else {
-            content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
     }
 }

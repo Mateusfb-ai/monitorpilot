@@ -32,7 +32,7 @@
 | Presets (monitor picture modes) | `MonitorPanel.framework` | ✅ |
 | PIP of another screen, stream a screen to a virtual display | ScreenCaptureKit | ✅ |
 | Colour profile per display, ambient-light auto brightness | ColorSync / `DisplayServices` | ✅ |
-| **Keyboard brightness keys** | with only an external display active (lid closed), the ☀︎ keys drive that monitor; otherwise macOS keeps them. Listens to system-defined (media) events only; needs Input Monitoring | ✅ |
+| **Keyboard brightness keys** | with only an external display active (lid closed), the ☀︎ keys drive that monitor; otherwise macOS keeps them. Listens to system-defined (media) events only; needs Input Monitoring. Logitech keyboards (Options+) send F14/F15, caught as hotkeys with no permission | ✅ |
 | Hotkeys | ⌥⌘↑/↓ main display · ⌥⌘←/→ display under the mouse | ✅ |
 | Graceful shutdown | SIGTERM undoes mirroring / virtual displays before exit | ✅ |
 

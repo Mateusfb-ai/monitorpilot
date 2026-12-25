@@ -31,4 +31,9 @@ final class BrightnessKeyPolicyTests: XCTestCase {
         XCTAssertEqual(BrightnessKeyPolicy.next(0.5, delta: 0.0625), 0.5625)
         XCTAssertEqual(BrightnessKeyPolicy.next(0.0625, delta: -0.0625), 0.0625)
     }
+
+    func testLogitechBrightnessKeysAreF14AndF15() {
+        XCTAssertEqual(BrightnessKeyPolicy.functionKeys.map(\.keyCode), [107, 113])
+        XCTAssertEqual(BrightnessKeyPolicy.functionKeys.map(\.direction), [-1, 1])
+    }
 }

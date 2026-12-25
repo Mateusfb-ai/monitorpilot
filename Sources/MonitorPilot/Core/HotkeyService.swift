@@ -12,7 +12,8 @@ enum HotkeyService {
     }
 
     private static var hotkeys: [UInt32: Hotkey] = [:]
-    private static var refs: [EventHotKeyRef?] = []
+    private static var refs: [UInt32: EventHotKeyRef] = [:]
+    private static var nextID: UInt32 = 1
     private static var handlerInstalled = false
 
     nonisolated static let defaultStep: Float = 0.0625
@@ -55,7 +56,7 @@ enum HotkeyService {
             next = BrightnessKeyPolicy.next(BrightnessService.brightness(display.id), delta: delta)
             BrightnessService.setBrightness(display.id, next)
         }
-        OSD.show(icon: "sun.max.fill", value: next, title: display.name)
+        OSD.show(icon: "sun.max.fill", value: next, on: display.id)
     }
 
     private static func displayWithMouse() -> DisplayInfo? {
@@ -71,16 +72,24 @@ enum HotkeyService {
         return all.first(where: \.isMain)
     }
 
-    static func register(keyCode: UInt32, modifiers: UInt32, action: @escaping () -> Void) {
+    @discardableResult
+    static func register(keyCode: UInt32, modifiers: UInt32, action: @escaping () -> Void) -> UInt32? {
         installHandlerIfNeeded()
-        let id = UInt32(hotkeys.count + 1)
+        let id = nextID
         var hotKeyID = EventHotKeyID(signature: OSType(0x53504B44) , id: id)
         var ref: EventHotKeyRef?
         guard RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetEventDispatcherTarget(), 0, &ref) == noErr else {
-            return
+            return nil
         }
         hotkeys[id] = Hotkey(id: id, keyCode: keyCode, modifiers: modifiers, action: action)
-        refs.append(ref)
+        refs[id] = ref
+        nextID += 1
+        return id
+    }
+
+    static func unregister(_ id: UInt32) {
+        if let ref = refs.removeValue(forKey: id) { UnregisterEventHotKey(ref) }
+        hotkeys[id] = nil
     }
 
     private static func installHandlerIfNeeded() {
