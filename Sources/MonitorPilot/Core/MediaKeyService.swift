@@ -1,26 +1,11 @@
 import AppKit
-import ApplicationServices
 
 enum BrightnessKeyPolicy {
-    enum Source { case media, keyCode }
-
     static func direction(systemData1: Int) -> Int? {
         guard (systemData1 >> 8) & 0xFF == 0x0A else { return nil }
         return switch (systemData1 >> 16) & 0xFFFF {
         case 2: 1
         case 3: -1
-        default: nil
-        }
-    }
-
-    static func isBrightnessKey(systemData1: Int) -> Bool {
-        [2, 3].contains((systemData1 >> 16) & 0xFFFF)
-    }
-
-    static func direction(keyCode: Int64) -> Int? {
-        switch keyCode {
-        case 144: 1
-        case 145: -1
         default: nil
         }
     }
@@ -42,69 +27,52 @@ enum BrightnessKeyPolicy {
 enum MediaKeyService {
     private static var tap: CFMachPort?
     private static var permissionTimer: Timer?
-    private static var last: (source: BrightnessKeyPolicy.Source, time: TimeInterval)?
-    private static let systemDefined: UInt32 = 14
 
+    /// Listen-only tap restricted to system-defined (media) events: keystrokes never reach it.
+    /// macOS delivers nothing without Input Monitoring, so wait for the user to grant it.
     static func start() {
         guard tap == nil, permissionTimer == nil else { return }
-        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if AXIsProcessTrustedWithOptions(prompt), installTap() { return }
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+        if CGPreflightListenEventAccess() { return install() }
+        CGRequestListenEventAccess()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
             MainActor.assumeIsolated {
-                guard AXIsProcessTrusted(), installTap() else { return }
+                guard CGPreflightListenEventAccess() else { return }
                 permissionTimer?.invalidate()
                 permissionTimer = nil
+                install()
             }
         }
     }
 
-    private static func installTap() -> Bool {
-        let mask = CGEventMask(1 << systemDefined)
-            | CGEventMask(1 << CGEventType.keyDown.rawValue)
-            | CGEventMask(1 << CGEventType.keyUp.rawValue)
-        guard let port = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-            eventsOfInterest: mask,
+    private static func install() {
+        let systemDefined = CGEventMask(1) << CGEventMask(NSEvent.EventType.systemDefined.rawValue)
+        tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+            eventsOfInterest: systemDefined,
             callback: { _, type, event, _ in
-                let consumed = MainActor.assumeIsolated { MediaKeyService.handle(type, event) }
-                return consumed ? nil : Unmanaged.passUnretained(event)
-            }, userInfo: nil) else { return false }
-        tap = port
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
-        CGEvent.tapEnable(tap: port, enable: true)
-        NSLog("[teclas] teclas de brilho ativas")
-        return true
+                MainActor.assumeIsolated { MediaKeyService.receive(type, event) }
+                return Unmanaged.passUnretained(event)
+            }, userInfo: nil)
+        guard let tap else { return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
     }
 
-    private static func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    private static func receive(_ type: CGEventType, _ event: CGEvent) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return false
+            return
         }
-        let source: BrightnessKeyPolicy.Source
-        let direction: Int?
-        if type.rawValue == systemDefined {
-            guard let e = NSEvent(cgEvent: event), e.subtype.rawValue == 8,
-                  BrightnessKeyPolicy.isBrightnessKey(systemData1: e.data1) else { return false }
-            source = .media
-            direction = BrightnessKeyPolicy.direction(systemData1: e.data1)
-        } else {
-            guard let d = BrightnessKeyPolicy.direction(
-                keyCode: event.getIntegerValueField(.keyboardEventKeycode)) else { return false }
-            source = .keyCode
-            direction = type == .keyDown ? d : nil
-        }
-        guard event.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate]),
+        if let event = NSEvent(cgEvent: event) { handle(event) }
+    }
+
+    private static func handle(_ event: NSEvent) {
+        guard event.type == .systemDefined, event.subtype.rawValue == 8,
+              let direction = BrightnessKeyPolicy.direction(systemData1: event.data1),
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
               let display = BrightnessKeyPolicy.target(
                 DisplayManager.onlineDisplays(),
                 isVirtual: { VirtualDisplayService.shared.isVirtual($0) },
-                isNative: { BrightnessService.canChangeHardware($0) }) else { return false }
-        guard let direction else { return true }
-
-        let now = ProcessInfo.processInfo.systemUptime
-        if let last, last.source != source, now - last.time < 0.025 { return true }
-        last = (source, now)
-        Task { @MainActor in HotkeyService.step(display, by: Float(direction) * HotkeyService.defaultStep) }
-        return true
+                isNative: { BrightnessService.canChangeHardware($0) }) else { return }
+        HotkeyService.step(display, by: Float(direction) * HotkeyService.defaultStep)
     }
 }

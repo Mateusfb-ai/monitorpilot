@@ -15,12 +15,6 @@ final class BrightnessKeyPolicyTests: XCTestCase {
         XCTAssertEqual(BrightnessKeyPolicy.direction(systemData1: 3 << 16 | 0x0A01), -1)
         XCTAssertNil(BrightnessKeyPolicy.direction(systemData1: 2 << 16 | 0x0B00))
         XCTAssertNil(BrightnessKeyPolicy.direction(systemData1: 0 << 16 | 0x0A00))
-        XCTAssertFalse(BrightnessKeyPolicy.isBrightnessKey(systemData1: 1 << 16 | 0x0A00))
-    }
-    func testDecodesKeyCodes() {
-        XCTAssertEqual(BrightnessKeyPolicy.direction(keyCode: 144), 1)
-        XCTAssertEqual(BrightnessKeyPolicy.direction(keyCode: 145), -1)
-        XCTAssertNil(BrightnessKeyPolicy.direction(keyCode: 126))
     }
     func testOnlyExternalIsTarget() {
         XCTAssertEqual(target([display(2, main: true)]), 2)
